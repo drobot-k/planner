@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Планер v10.2</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --panel: #1c1f26;
+    --panel-2: #232733;
+    --border: #2e3440;
+    --text: #e6e9ef;
+    --muted: #8b93a3;
+    --accent: #e84393;
+    --accent-hover: #d12d7c;
+    --today: #e84393;
+    --done: #4a5568;
+    --danger: #e05c5c;
+
+    /* Палитра для дел — 5 цветов */
+    --c-blue: rgba(91, 141, 239, 0.8);
+    --c-purple: rgba(155, 89, 182, 0.8);
+    --c-green: rgba(46, 204, 113, 0.8);
+    --c-red: rgba(239, 71, 111, 0.8);
+    --c-gray: rgba(149, 165, 166, 0.8);
+
+    --weekend-text: #e84393;
+  }
+  :root.light {
+    --bg: #f4f6fa;
+    --panel: #ffffff;
+    --panel-2: #eef1f7;
+    --border: #d8dee9;
+    --text: #1f2430;
+    --muted: #6b7280;
+    --accent: #d81b60;
+    --accent-hover: #ad144d;
+    --today: #d81b60;
+    --done: #9aa3b2;
+
+    --c-blue: rgba(91, 141, 239, 0.9);
+    --c-purple: rgba(155, 89, 182, 0.9);
+    --c-green: rgba(46, 204, 113, 0.9);
+    --c-red: rgba(239, 71, 111, 0.9);
+    --c-gray: rgba(149, 165, 166, 0.9);
+
+    --weekend-text: #d81b60;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px;
+    overflow: hidden;
+  }
+  .app { display: flex; height: 100vh; overflow: hidden; }
+
+  /* ---------- Левая панель ---------- */
+  .left-panel {
+    width: 280px; background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .left-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .left-header h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px;}
+
+  .month-items-list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; transition: background 0.15s; }
+  .month-items-list.drop-active { background: rgba(232, 67, 147, 0.06); outline: 2px dashed var(--accent); outline-offset: -4px; border-radius: 8px; }
+
+  .tracker-block {
+    border-top: 1px solid var(--border); padding: 16px;
+    background: var(--panel-2);
+  }
+  .tracker-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .tracker-header h3 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .tracker-count { font-size: 12px; font-weight: 600; color: var(--c-green); background: rgba(46, 204, 113, 0.1); padding: 2px 8px; border-radius: 12px; }
+  .tracker-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .tracker-day {
+    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    cursor: pointer; transition: all 0.1s;
+  }
+  .tracker-day:hover { border-color: var(--accent); }
+  .tracker-day.checked { background: var(--c-green); color: #fff; border-color: var(--c-green); }
+  .tracker-day.today { outline: 2px solid var(--today); }
+
+  /* ---------- Календарь ---------- */
+  .calendar-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+  .toolbar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .toolbar h1 { font-size: 18px; margin: 0; font-weight: 600; min-width: 180px; }
+  .btn {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 12px; cursor: pointer; font-size: 13px;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.icon { padding: 6px 10px; }
+  .spacer { flex: 1; }
+
+  .weekdays {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .weekdays div {
+    padding: 8px; text-align: center; font-size: 12px;
+    color: var(--muted); font-weight: 600; text-transform: uppercase;
+  }
+  .weekdays div.we { color: var(--weekend-text); }
+
+  .calendar-body { flex: 1; display: flex; overflow: hidden; position: relative; }
+
+  .grid {
+    flex: 1; display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-template-rows: repeat(6, 1fr);
+    background: var(--border);
+    gap: 1px;
+  }
+  .day {
+    background: var(--panel); padding: 6px;
+    display: flex; flex-direction: column;
+    overflow: hidden; cursor: pointer;
+    position: relative;
+  }
+  
+  /* Дни другого месяца - сильно приглушены */
+  .day.other { opacity: 0.35; }
+
+  /* Прошедшие дни - чуть светлее, чем "другие" */
+  .day.past { opacity: 0.7; }
+  .day.past .chip { opacity: 0.55; filter: grayscale(0.6); }
+  .day.past .chip.done { opacity: 0.35; }
+
+  /* Если день и прошедший, и другого месяца - возвращаем ему opacity 0.35 */
+  .day.past.other { opacity: 0.35; }
+
+  .day:hover { background: var(--panel-2); }
+  .day.selected { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
+  .day.drop-target { background: var(--panel-2); outline: 2px dashed var(--accent); outline-offset: -2px; z-index: 2; }
+
+  .day-num-wrapper { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; height: 24px; }
+  .day-num {
+    font-size: 12px; color: var(--muted); display: flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+  }
+  .day.weekend .day-num { color: var(--weekend-text); }
+
+  .day.today .day-num {
+    background: var(--today); color: #fff; font-weight: 700;
+  }
+  .snail-icon { font-size: 14px; line-height: 1; cursor: default; }
+
+  /* Увеличили padding-top, чтобы многодневные дела не перекрывали чипы */
+  .day-items { display: flex; flex-direction: column; gap: 3px; flex: 1; overflow-y: auto; padding-top: 24px; }
+  .day-items::-webkit-scrollbar { width: 4px; }
+  .day-items::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .chip {
+    font-size: 11px; padding: 3px 6px; border-radius: 4px;
+    color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: grab; display: flex; align-items: center; gap: 4px;
+    flex-shrink: 0;
+  }
+  .chip.done { opacity: 0.5; text-decoration: line-through; }
+  .chip .chip-time { font-weight: 600; font-size: 10px; opacity: 0.9; }
+
+  .span-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  .span-bar {
+    position: absolute; height: 16px; border-radius: 4px;
+    color: #fff; font-size: 11px; padding: 0 6px; line-height: 16px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    pointer-events: auto; cursor: grab; opacity: 0.95;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .span-bar.dragging { opacity: 0.5; }
+
+  /* ---------- Правая панель ---------- */
+  .day-panel {
+    width: 340px; border-left: 1px solid var(--border);
+    background: var(--panel); display: flex; flex-direction: column;
+    flex-shrink: 0; transition: margin-right 0.2s ease-in-out;
+    margin-right: -340px; position: absolute; right: 0; top: 0; bottom: 0; z-index: 20;
+    box-shadow: -4px 0 15px rgba(0,0,0,0.2);
+  }
+  .day-panel.open { margin-right: 0; }
+  .day-header { display: flex; justify-content: space-between; align-items: center; padding: 16px; border-bottom: 1px solid var(--border); }
+  .day-header h2 { font-size: 16px; margin: 0; }
+  .close-panel { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 0;}
+  .close-panel:hover { color: var(--text); }
+
+  .day-list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
+
+  .item {
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 8px 10px; border-radius: 8px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    cursor: pointer; position: relative;
+  }
+  .item:hover { border-color: var(--accent); }
+  .item.dragging { opacity: 0.4; }
+  .item.drag-over { border-top: 2px solid var(--accent); padding-top: 7px; }
+  .item.drag-over-bottom { border-bottom: 2px solid var(--accent); padding-bottom: 7px; }
+
+  .item-main { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .item input[type=checkbox] { accent-color: var(--accent); cursor: pointer; }
+  .item .txt { flex: 1; word-break: break-word; font-weight: 500; }
+  .item.done .txt { color: var(--done); text-decoration: line-through; }
+  .item .time {
+    font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+    background: var(--bg); padding: 2px 6px; border-radius: 4px;
+  }
+  .item .del {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; font-size: 16px; padding: 0 4px; line-height: 1; flex-shrink: 0;
+  }
+  .item .del:hover { color: var(--danger); }
+  .item .grip { color: var(--muted); cursor: grab; user-select: none; }
+
+  .item-desc { font-size: 12px; color: var(--muted); padding-left: 24px; word-break: break-word; }
+  .add-desc-btn {
+    background: none; border: none; color: var(--accent);
+    font-size: 11px; cursor: pointer; padding: 0; text-align: left; padding-left: 24px;
+    margin-top: 2px; font-family: inherit;
+  }
+  .add-desc-btn:hover { text-decoration: underline; }
+  .item-color-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 8px 0 0 8px; }
+
+  /* ---------- Формы и модалки ---------- */
+  .add-form { padding: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .quick-add-row { display: flex; gap: 8px; }
+  .quick-add-row input[type=text] {
+    flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 10px; border-radius: 8px; font-size: 13px;
+  }
+  .quick-add-row input[type=text]:focus { outline: none; border-color: var(--accent); }
+
+  .color-btn {
+    width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border);
+    cursor: pointer; background-color: var(--c-gray); position: relative; flex-shrink: 0;
+  }
+  .color-btn:hover { border-color: var(--accent); }
+  .color-dropdown {
+    position: absolute; bottom: 42px; right: 0;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px; display: none;
+    grid-template-columns: repeat(5, 1fr); gap: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10;
+  }
+  .color-dropdown.show { display: grid; }
+  .color-option {
+    width: 24px; height: 24px; border-radius: 4px; cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .color-option:hover { transform: scale(1.1); }
+  .add-row { display: flex; gap: 8px; align-items: center; }
+  .add-row input[type=time] {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 6px 8px; border-radius: 8px; font-size: 13px; width: 90px;
+  }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; width: 380px; max-width: 90vw;
+    display: flex; flex-direction: column; gap: 14px; max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { margin: 0; font-size: 16px; }
+  .modal .field { display: flex; flex-direction: column; gap: 6px; }
+  .modal label { font-size: 12px; color: var(--muted); }
+  .modal input[type=text], .modal input[type=date], .modal input[type=time], .modal input[type=number], .modal select {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 10px; border-radius: 8px; font-size: 13px;
+    width: 100%; font-family: inherit;
+  }
+  .modal textarea {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 10px; border-radius: 8px; font-size: 13px;
+    width: 100%; resize: vertical; min-height: 60px; font-family: inherit;
+  }
+  .modal input:focus, .modal textarea:focus, .modal select:focus { outline: none; border-color: var(--accent); }
+
+  .color-picker { display: flex; gap: 10px; flex-wrap: wrap; }
+  .color-swatch {
+    width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent; transition: transform 0.1s;
+  }
+  .color-swatch:hover { transform: scale(1.1); }
+  .color-swatch.selected { border-color: #fff; box-shadow: 0 0 0 2px var(--bg); }
+
+  .modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  .row-2 { display: flex; gap: 10px; }
+  .row-2 > * { flex: 1; }
+
+  .rec-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px; border-bottom: 1px solid var(--border);
+  }
+  .rec-item:last-child { border-bottom: none; }
+  .rec-info { flex: 1; font-size: 13px; }
+  .rec-actions { display: flex; gap: 4px; }
+</style>
+</head>
+<body>
+<div class="app" id="appContainer">
+  <!-- ЛЕВАЯ ПАНЕЛЬ -->
+  <div class="left-panel" id="leftPanel">
+    <div class="left-header">
+      <h2>📅 Дела на месяц</h2>
+      <button class="btn icon" id="settingsBtn" title="Настройки повторов">⚙️</button>
+    </div>
+
+    <div class="month-items-list" id="monthList"></div>
+
+    <div class="add-form" style="border-top:none; padding: 12px;">
+      <div class="quick-add-row">
+        <input type="text" id="monthNewText" placeholder="Новое дело на месяц...">
+      </div>
+    </div>
+
+    <!-- Трекер учебы -->
+    <div class="tracker-block">
+      <div class="tracker-header">
+        <h3>Трекер учебы</h3>
+        <span class="tracker-count" id="trackerCount">0 / 0 дн.</span>
+      </div>
+      <div class="tracker-grid" id="trackerGrid"></div>
+    </div>
+  </div>
+
+  <!-- КАЛЕНДАРЬ -->
+  <div class="calendar-wrap">
+    <div class="toolbar">
+      <button class="btn icon" id="prevM">‹</button>
+      <h1 id="monthLabel"></h1>
+      <button class="btn icon" id="nextM">›</button>
+      <button class="btn" id="todayBtn">Сегодня</button>
+      <div class="spacer"></div>
+      <button class="btn primary" id="addSpanBtn">+ Многодневное</button>
+      <button class="btn icon" id="themeBtn" title="Тема">🌙</button>
+    </div>
+    <div class="weekdays">
+      <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div class="we">Сб</div><div class="we">Вс</div>
+    </div>
+    <div class="calendar-body" id="calendarBody">
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <!-- ПРАВАЯ ПАНЕЛЬ (День) -->
+    <div class="day-panel" id="dayPanel">
+      <div class="day-header">
+        <h2 id="dayTitle">Выберите день</h2>
+        <button class="close-panel" id="closeDayPanel">×</button>
+      </div>
+      <div class="day-list" id="dayList"></div>
+      <div class="add-form">
+        <div class="quick-add-row">
+          <input type="text" id="newText" placeholder="Новое дело...">
+          <div style="position:relative;">
+            <div class="color-btn" id="quickColorBtn" title="Выбрать цвет"></div>
+            <div class="color-dropdown" id="quickColorDropdown">
+              <div class="color-option" data-color="var(--c-blue)" style="background:var(--c-blue)"></div>
+              <div class="color-option" data-color="var(--c-purple)" style="background:var(--c-purple)"></div>
+              <div class="color-option" data-color="var(--c-green)" style="background:var(--c-green)"></div>
+              <div class="color-option" data-color="var(--c-red)" style="background:var(--c-red)"></div>
+              <div class="color-option" data-color="var(--c-gray)" style="background:var(--c-gray)"></div>
+            </div>
+          </div>
+        </div>
+        <div class="add-row">
+          <input type="time" id="newTime" title="Время (необязательно)">
+          <button class="btn primary" id="addBtn" style="flex:1">Добавить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- МОДАЛКА РЕДАКТИРОВАНИЯ -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3 id="modalTitle">Дело</h3>
+    <div class="field">
+      <label>Название</label>
+      <input type="text" id="mText" placeholder="Название">
+    </div>
+    <div class="field">
+      <label>Описание</label>
+      <textarea id="mDesc" placeholder="Детали, заметки..."></textarea>
+    </div>
+    <div class="field" id="timeField">
+      <label>Время (необязательно)</label>
+      <input type="time" id="mTime">
+    </div>
+    <div id="spanDates" style="display:none; flex-direction:column; gap:10px;">
+      <div class="row-2">
+        <div class="field">
+          <label>Начало</label>
+          <input type="date" id="mStart">
+        </div>
+        <div class="field">
+          <label>Конец</label>
+          <input type="date" id="mEnd">
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Цвет</label>
+      <div class="color-picker" id="colorPicker">
+        <div class="color-swatch" data-color="var(--c-blue)" style="background:var(--c-blue)"></div>
+        <div class="color-swatch" data-color="var(--c-purple)" style="background:var(--c-purple)"></div>
+        <div class="color-swatch" data-color="var(--c-green)" style="background:var(--c-green)"></div>
+        <div class="color-swatch" data-color="var(--c-red)" style="background:var(--c-red)"></div>
+        <div class="color-swatch" data-color="var(--c-gray)" style="background:var(--c-gray)"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="modalCancel">Отмена</button>
+      <button class="btn primary" id="modalSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- МОДАЛКА ПОВТОРОВ -->
+<div class="modal-bg" id="recurringModalBg">
+  <div class="modal" style="width: 600px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3>Повторяющиеся события</h3>
+      <button class="btn primary" id="addRecBtn">+ Добавить</button>
+    </div>
+    <p style="font-size:12px; color:var(--muted); margin:0;">Эти события будут автоматически добавляться в календарь.</p>
+
+    <div id="recurringListWrap" style="max-height: 400px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 10px;">
+      <div id="recurringList" style="display:flex; flex-direction:column;"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="recModalCancel">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- МОДАЛКА ДОБАВЛЕНИЯ/РЕДАКТИРОВАНИЯ ПОВТОРА -->
+<div class="modal-bg" id="recEditModalBg">
+  <div class="modal">
+    <h3 id="recEditTitle">Новое повторяющееся событие</h3>
+    <div class="field">
+      <label>Название</label>
+      <input type="text" id="rText" placeholder="Название">
+    </div>
+    <div class="row-2">
+      <div class="field">
+        <label>Тип</label>
+        <select id="rType">
+          <option value="monthly">Ежемесячно</option>
+          <option value="yearly">Ежегодно</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Задача (с чекбоксом)</label>
+        <select id="rIsTask">
+          <option value="true">Да</option>
+          <option value="false">Нет (событие)</option>
+        </select>
+      </div>
+    </div>
+    <div class="row-2" id="rMonthlyFields">
+      <div class="field">
+        <label>День месяца</label>
+        <input type="number" id="rDay" min="1" max="31" value="1">
+      </div>
+      <div class="field">
+        <label>Перенос на пятницу (если выходной)</label>
+        <select id="rShift">
+          <option value="false">Нет</option>
+          <option value="true">Да</option>
+        </select>
+      </div>
+    </div>
+    <div class="field" id="rLastDayWrap" style="flex-direction:row; align-items:center; gap:8px; display:none;">
+      <input type="checkbox" id="rIsLastDay" style="width:auto; margin:0; cursor:pointer;">
+      <label style="margin:0; cursor:pointer;" for="rIsLastDay">Последний день месяца</label>
+    </div>
+    <div class="row-2" id="rYearlyFields" style="display:none;">
+      <div class="field">
+        <label>Месяц</label>
+        <select id="rMonth">
+          <option value="1">Январь</option><option value="2">Февраль</option>
+          <option value="3">Март</option><option value="4">Апрель</option>
+          <option value="5">Май</option><option value="6">Июнь</option>
+          <option value="7">Июль</option><option value="8">Август</option>
+          <option value="9">Сентябрь</option><option value="10">Октябрь</option>
+          <option value="11">Ноябрь</option><option value="12">Декабрь</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>День</label>
+        <input type="number" id="rDayY" min="1" max="31" value="1">
+      </div>
+    </div>
+    <div class="field">
+      <label>Цвет</label>
+      <div class="color-picker" id="rColorPicker">
+        <div class="color-swatch" data-color="var(--c-blue)" style="background:var(--c-blue)"></div>
+        <div class="color-swatch" data-color="var(--c-purple)" style="background:var(--c-purple)"></div>
+        <div class="color-swatch" data-color="var(--c-green)" style="background:var(--c-green)"></div>
+        <div class="color-swatch" data-color="var(--c-red)" style="background:var(--c-red)"></div>
+        <div class="color-swatch" data-color="var(--c-gray)" style="background:var(--c-gray)"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="recEditCancel">Отмена</button>
+      <button class="btn primary" id="recEditSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ МОДЕЛЬ ДАННЫХ ============ */
+const STORAGE_KEY = 'planner_v10';
+
+let state = {
+  items: [],
+  monthItems: [],
+  spans: [],
+  studyDays: [],
+  recurring: [],
+  completedRecurring: [],
+  selectedDate: null,
+  viewYear: 0,
+  viewMonth: 0,
+  theme: 'dark'
+};
+
+let currentModalColor = 'var(--c-gray)';
+let quickAddColor = 'var(--c-gray)';
+let editingId = null;
+let editingType = null;
+let editingRecId = null;
+let currentRecColor = 'var(--c-blue)';
+let recurringCache = {};
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) Object.assign(state, JSON.parse(raw));
+  } catch (e) { console.warn('load error', e); }
+
+  if (!state.viewYear) { const t = new Date(); state.viewYear = t.getFullYear(); state.viewMonth = t.getMonth(); }
+
+  if (!state.recurring || state.recurring.length === 0) {
+    state.recurring = [
+      { id: 'r1', text: 'Оплата за квартиру', type: 'monthly', day: 10, isTask: true, shiftFriday: false, color: 'var(--c-red)' },
+      { id: 'r2', text: 'Зарплата', type: 'monthly', day: 15, isTask: false, shiftFriday: true, color: 'var(--c-blue)' },
+      { id: 'r3', text: 'Сдать показания счетчиков', type: 'monthly', day: 20, isTask: true, shiftFriday: false, color: 'var(--c-red)' },
+      { id: 'r4', text: 'Аванс', type: 'monthly', day: 30, isTask: false, shiftFriday: true, color: 'var(--c-blue)', isLastDay: true },
+      { id: 'r5', text: 'ДР Лены', type: 'yearly', month: 1, day: 16, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r6', text: 'ДР б.Любы', type: 'yearly', month: 2, day: 1, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r7', text: 'ДР папы Андрея', type: 'yearly', month: 4, day: 6, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r8', text: 'ДР Вовы', type: 'yearly', month: 6, day: 16, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r9', text: 'ДР мамы', type: 'yearly', month: 6, day: 18, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r10', text: 'Годовщина у родителей', type: 'yearly', month: 7, day: 5, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r11', text: 'ДР папы', type: 'yearly', month: 7, day: 10, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r12', text: 'ДР мамы Андрея', type: 'yearly', month: 7, day: 22, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r13', text: 'ДР б.Раи', type: 'yearly', month: 8, day: 16, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r14', text: 'Поминки д.Вовы', type: 'yearly', month: 8, day: 25, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r15', text: 'ДР Андрея', type: 'yearly', month: 9, day: 9, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r16', text: 'ДР Даши', type: 'yearly', month: 10, day: 6, isTask: false, color: 'var(--c-purple)' },
+      { id: 'r17', text: 'ДР Оли', type: 'yearly', month: 12, day: 5, isTask: false, color: 'var(--c-purple)' }
+    ];
+  }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+/* ============ УТИЛИТЫ ДАТ ============ */
+const pad = n => String(n).padStart(2, '0');
+function fmt(d) { return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function todayStr() { return fmt(new Date()); }
+function parseDate(s) { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+function addDays(s, n) { const d = parseDate(s); d.setDate(d.getDate()+n); return fmt(d); }
+function isBetween(s, a, b) { return s >= a && s <= b; }
+const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const WD = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+
+function monthMatrix(year, month) {
+  const first = new Date(year, month, 1);
+  let dow = (first.getDay() + 6) % 7;
+  const start = new Date(year, month, 1 - dow);
+  const res = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    res.push({ date: fmt(d), inMonth: d.getMonth() === month });
+  }
+  return res;
+}
+
+/* ============ ГЕНЕРАЦИЯ ПОВТОРЯЮЩИХСЯ СОБЫТИЙ ============ */
+function getRecurringForDate(dateStr) {
+  if (recurringCache[dateStr]) return recurringCache[dateStr];
+
+  const d = parseDate(dateStr);
+  const year = d.getFullYear();
+  const month = d.getMonth() + 1;
+  const day = d.getDate();
+  const results = [];
+
+  state.recurring.forEach(rec => {
+    let isMatch = false;
+
+    if (rec.type === 'monthly') {
+      let targetDay = rec.day;
+      if (rec.isLastDay) {
+        targetDay = new Date(year, month, 0).getDate();
+      }
+
+      if (rec.shiftFriday) {
+        let targetDate = new Date(year, month-1, targetDay);
+        if (targetDate.getDay() === 0 || targetDate.getDay() === 6) {
+          while(targetDate.getDay() !== 5) { targetDate.setDate(targetDate.getDate()-1); }
+        }
+        if (day === targetDate.getDate()) isMatch = true;
+      } else {
+        if (day === targetDay) isMatch = true;
+      }
+    } else if (rec.type === 'yearly') {
+      if (month === rec.month && day === rec.day) isMatch = true;
+    }
+
+    if (isMatch) {
+      const uid = `rec_${rec.id}_${dateStr}`;
+      const isDone = state.completedRecurring.includes(uid);
+      results.push({
+        uid: uid,
+        id: rec.id,
+        text: rec.text,
+        color: rec.color,
+        done: isDone,
+        isTask: rec.isTask,
+        isRecurring: true
+      });
+    }
+  });
+
+  recurringCache[dateStr] = results;
+  return results;
+}
+
+/* ============ РЕНДЕР ЛЕВОЙ ПАНЕЛИ ============ */
+function renderLeftPanel() {
+  const list = document.getElementById('monthList');
+  list.innerHTML = '';
+
+  const currentMonthItems = state.monthItems
+    .filter(i => i.year === state.viewYear && i.month === state.viewMonth)
+    .sort((a,b) => (a.order||0) - (b.order||0));
+
+  if (!currentMonthItems.length) {
+    list.innerHTML = '<div class="empty" style="font-size:12px;">Нет дел на этот месяц</div>';
+  }
+
+  currentMonthItems.forEach(it => {
+    const el = document.createElement('div');
+    el.className = 'item' + (it.done ? ' done' : '');
+    el.draggable = true;
+    el.dataset.id = it.id;
+
+    const bar = document.createElement('div'); bar.className = 'item-color-bar'; bar.style.background = it.color; el.appendChild(bar);
+    const main = document.createElement('div'); main.className = 'item-main';
+
+    const grip = document.createElement('span'); grip.className = 'grip'; grip.textContent = '⠿';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = it.done;
+    cb.addEventListener('change', (e) => { e.stopPropagation(); it.done = cb.checked; save(); renderAll(); });
+    cb.addEventListener('click', e => e.stopPropagation());
+
+    const txt = document.createElement('span'); txt.className = 'txt'; txt.textContent = it.text;
+
+    const del = document.createElement('button'); del.className = 'del'; del.textContent = '×';
+    del.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.monthItems = state.monthItems.filter(x => x.id !== it.id);
+      save(); renderAll();
+    });
+
+    main.append(grip, cb, txt, del);
+    el.appendChild(main);
+
+    if (it.desc) {
+      const descEl = document.createElement('div'); descEl.className = 'item-desc'; descEl.textContent = it.desc; el.appendChild(descEl);
+    } else {
+      const addDescBtn = document.createElement('button'); addDescBtn.className = 'add-desc-btn'; addDescBtn.textContent = '+ описание';
+      addDescBtn.addEventListener('click', (e) => { e.stopPropagation(); openModal('monthItem', it, null); });
+      el.appendChild(addDescBtn);
+    }
+
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('input') || e.target.closest('button.del')) return;
+      openModal('monthItem', it, null);
+    });
+
+    el.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', 'monthitem:' + it.id);
+      e.dataTransfer.effectAllowed = 'move';
+      el.classList.add('dragging');
+    });
+    el.addEventListener('dragend', () => el.classList.remove('dragging'));
+
+    el.addEventListener('dragover', e => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const isBottom = (e.clientY - rect.top) > (rect.height / 2);
+      el.classList.remove('drag-over', 'drag-over-bottom');
+      if (isBottom) el.classList.add('drag-over-bottom'); else el.classList.add('drag-over');
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('drag-over', 'drag-over-bottom'));
+    el.addEventListener('drop', e => {
+      e.preventDefault();
+      el.classList.remove('drag-over', 'drag-over-bottom');
+      const srcId = e.dataTransfer.getData('text/plain');
+      if (!srcId || !srcId.startsWith('monthitem:')) return;
+
+      const realSrcId = srcId.slice(10);
+      if (realSrcId === it.id) return;
+
+      const src = state.monthItems.find(x => x.id === realSrcId);
+      if (!src) return;
+
+      const list = state.monthItems
+        .filter(x => x.year === state.viewYear && x.month === state.viewMonth && x.id !== realSrcId)
+        .sort((a,b) => (a.order||0) - (b.order||0));
+
+      const idx = list.findIndex(x => x.id === it.id);
+      const rect = el.getBoundingClientRect();
+      const isBottom = (e.clientY - rect.top) > (rect.height / 2);
+
+      if (isBottom) list.splice(idx + 1, 0, src); else list.splice(idx, 0, src);
+      list.forEach((x, i) => x.order = i);
+
+      save(); renderAll();
+    });
+
+    list.appendChild(el);
+  });
+
+  // Трекер
+  const trackerGrid = document.getElementById('trackerGrid');
+  trackerGrid.innerHTML = '';
+  const cells = monthMatrix(state.viewYear, state.viewMonth);
+
+  let checkedCount = 0;
+  cells.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'tracker-day' + (c.date === todayStr() ? ' today' : '');
+    el.textContent = parseDate(c.date).getDate();
+
+    if (state.studyDays.includes(c.date)) {
+      el.classList.add('checked');
+      if (c.inMonth) checkedCount++;
+    }
+    if (!c.inMonth) el.style.opacity = '0.3';
+
+    el.addEventListener('click', () => {
+      if (state.studyDays.includes(c.date)) {
+        state.studyDays = state.studyDays.filter(d => d !== c.date);
+      } else {
+        state.studyDays.push(c.date);
+      }
+      save(); renderLeftPanel();
+    });
+    trackerGrid.appendChild(el);
+  });
+
+  const totalDays = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
+  document.getElementById('trackerCount').textContent = `${checkedCount} / ${totalDays} дн.`;
+}
+
+/* ============ РЕНДЕР КАЛЕНДАРЯ ============ */
+const gridEl = document.getElementById('grid');
+const monthLabel = document.getElementById('monthLabel');
+let cellEls = {};
+
+function getSortedItems(date) {
+  return state.items
+    .filter(i => i.date === date)
+    .sort((a,b) => (a.order||0) - (b.order||0));
+}
+
+function renderCalendar() {
+  monthLabel.textContent = `${MONTHS[state.viewMonth]} ${state.viewYear}`;
+  const cells = monthMatrix(state.viewYear, state.viewMonth);
+  gridEl.innerHTML = '';
+  cellEls = {};
+  const today = todayStr();
+
+  for (const c of cells) {
+    const d = parseDate(c.date);
+    const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+    const isPast = c.date < today;
+
+    const el = document.createElement('div');
+    el.className = 'day' + (c.inMonth ? '' : ' other') + (isPast ? ' past' : '') + (c.date === today ? ' today' : '') + (c.date === state.selectedDate ? ' selected' : '');
+    el.dataset.date = c.date;
+
+    const numWrapper = document.createElement('div');
+    numWrapper.className = 'day-num-wrapper';
+
+    const num = document.createElement('div');
+    num.className = 'day-num';
+    num.textContent = d.getDate();
+    if (isWeekend) num.style.color = 'var(--weekend-text)';
+    numWrapper.appendChild(num);
+
+    if (c.date === today) {
+      const snail = document.createElement('span');
+      snail.className = 'snail-icon';
+      snail.textContent = '🐌';
+      numWrapper.appendChild(snail);
+    }
+    el.appendChild(numWrapper);
+
+    const itemsWrap = document.createElement('div');
+    itemsWrap.className = 'day-items';
+    el.appendChild(itemsWrap);
+
+    gridEl.appendChild(el);
+    cellEls[c.date] = el;
+
+    el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drop-target'); });
+    el.addEventListener('dragleave', () => el.classList.remove('drop-target'));
+    el.addEventListener('drop', e => {
+      e.preventDefault();
+      el.classList.remove('drop-target');
+      const data = e.dataTransfer.getData('text/plain');
+      if (!data) return;
+
+      if (data.startsWith('span:')) {
+        const spanId = data.slice(5);
+        const sp = state.spans.find(s => s.id === spanId);
+        if (sp) {
+          const len = (parseDate(sp.end) - parseDate(sp.start)) / 86400000;
+          sp.start = c.date;
+          sp.end = addDays(c.date, len);
+          save(); renderAll();
+        }
+      } else if (data.startsWith('monthitem:')) {
+        const mId = data.slice(10);
+        const mItem = state.monthItems.find(x => x.id === mId);
+        if (mItem) {
+          state.monthItems = state.monthItems.filter(x => x.id !== mId);
+          state.items.push({
+            id: 'i' + Date.now(), date: c.date, text: mItem.text, time: null,
+            desc: mItem.desc || '', done: mItem.done || false, order: 9999, color: mItem.color
+          });
+          save(); renderAll();
+        }
+      } else {
+        const it = state.items.find(i => i.id === data);
+        if (it) {
+          it.date = c.date;
+          it.order = state.items.filter(x=>x.date===c.date && x.id!==it.id).length;
+          save(); renderAll();
+        }
+      }
+    });
+  }
+
+  const datesToRender = cells.map(c => c.date);
+  for (const date of datesToRender) {
+    const cell = cellEls[date];
+    const wrap = cell.querySelector('.day-items');
+
+    // Обычные дела
+    const items = getSortedItems(date);
+    for (const it of items) {
+      const chip = document.createElement('div');
+      chip.className = 'chip' + (it.done ? ' done' : '');
+      chip.style.background = it.color;
+      chip.draggable = true;
+      chip.dataset.id = it.id;
+
+      let timeHtml = it.time ? `<span class="chip-time">${it.time}</span>` : '';
+      chip.innerHTML = `${timeHtml}${it.text}`;
+
+      chip.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('text/plain', it.id);
+        e.dataTransfer.effectAllowed = 'move';
+        chip.classList.add('dragging');
+      });
+      chip.addEventListener('dragend', () => chip.classList.remove('dragging'));
+
+      chip.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = chip.getBoundingClientRect();
+        const isBottom = (e.clientY - rect.top) > (rect.height / 2);
+        chip.classList.remove('drag-over', 'drag-over-bottom');
+        if (isBottom) chip.classList.add('drag-over-bottom'); else chip.classList.add('drag-over');
+      });
+      chip.addEventListener('dragleave', () => chip.classList.remove('drag-over', 'drag-over-bottom'));
+      chip.addEventListener('drop', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        chip.classList.remove('drag-over', 'drag-over-bottom');
+        const srcId = e.dataTransfer.getData('text/plain');
+        if (!srcId || srcId.includes(':') || srcId === it.id) return;
+        const src = state.items.find(x => x.id === srcId);
+        if (!src) return;
+        src.date = it.date;
+        const list = state.items.filter(x => x.date === it.date && x.id !== srcId).sort((a,b) => (a.order||0) - (b.order||0));
+        const idx = list.findIndex(x => x.id === it.id);
+        const rect = chip.getBoundingClientRect();
+        const isBottom = (e.clientY - rect.top) > (rect.height / 2);
+        if (isBottom) list.splice(idx + 1, 0, src); else list.splice(idx, 0, src);
+        list.forEach((x, i) => x.order = i);
+        save(); renderAll();
+      });
+      wrap.appendChild(chip);
+    }
+
+    // Повторяющиеся
+    const recs = getRecurringForDate(date);
+    recs.forEach(r => {
+      const chip = document.createElement('div');
+      chip.className = 'chip' + (r.done ? ' done' : '');
+      chip.style.background = r.color;
+      chip.textContent = r.text;
+      chip.title = 'Повторяющееся событие';
+      wrap.appendChild(chip);
+    });
+  }
+
+  renderSpans();
+}
+
+function renderSpans() {
+  const old = document.querySelector('.span-layer');
+  if (old) old.remove();
+  if (!state.spans.length) return;
+
+  const layer = document.createElement('div');
+  layer.className = 'span-layer';
+  gridEl.parentElement.appendChild(layer);
+
+  const rects = {};
+  for (const [date, el] of Object.entries(cellEls)) {
+    const r = el.getBoundingClientRect();
+    const gr = gridEl.getBoundingClientRect();
+    rects[date] = { left: r.left - gr.left, top: r.top - gr.top, width: r.width, height: r.height };
+  }
+
+  const sortedSpans = [...state.spans].sort((a,b) => a.start.localeCompare(b.start));
+
+  for (const sp of sortedSpans) {
+    const dates = Object.keys(rects).filter(d => isBetween(d, sp.start, sp.end)).sort();
+    if (!dates.length) continue;
+
+    let i = 0;
+    while (i < dates.length) {
+      const weekStart = dates[i];
+      const top = rects[weekStart].top;
+      let j = i;
+      while (j + 1 < dates.length && Math.abs(rects[dates[j+1]].top - top) < 2) j++;
+
+      const firstR = rects[dates[i]];
+      const lastR = rects[dates[j]];
+      const seg = document.createElement('div');
+      seg.className = 'span-bar';
+      seg.style.left = (firstR.left + 4) + 'px';
+      // Опустили многодневные дела ниже заголовка дня (было + 22)
+      seg.style.top = (firstR.top + 36) + 'px';
+      seg.style.width = (lastR.left + lastR.width - firstR.left - 8) + 'px';
+      seg.style.background = sp.color;
+      seg.textContent = sp.text;
+      seg.draggable = true;
+      seg.dataset.spanId = sp.id;
+
+      seg.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('text/plain', 'span:' + sp.id);
+        e.dataTransfer.effectAllowed = 'move';
+        seg.classList.add('dragging');
+      });
+      seg.addEventListener('dragend', () => seg.classList.remove('dragging'));
+      seg.addEventListener('click', e => {
+        e.stopPropagation();
+        openModal('span', sp, sp.start);
+      });
+
+      layer.appendChild(seg);
+      i = j + 1;
+    }
+  }
+}
+
+window.addEventListener('resize', () => renderSpans());
+
+/* ============ ПРАВАЯ ПАНЕЛЬ ============ */
+const dayPanel = document.getElementById('dayPanel');
+const dayTitle = document.getElementById('dayTitle');
+const dayList = document.getElementById('dayList');
+
+function renderDayPanel() {
+  if (!state.selectedDate) {
+    dayPanel.classList.remove('open');
+    return;
+  }
+
+  dayPanel.classList.add('open');
+  const date = state.selectedDate;
+  const d = parseDate(date);
+  const dow = (d.getDay() + 6) % 7;
+  dayTitle.textContent = `${WD[dow]}, ${d.getDate()} ${MONTHS[d.getMonth()].toLowerCase()} ${d.getFullYear()}`;
+
+  const activeSpans = state.spans.filter(sp => isBetween(date, sp.start, sp.end));
+  const items = getSortedItems(date);
+  const recs = getRecurringForDate(date);
+
+  dayList.innerHTML = '';
+  if (!activeSpans.length && !items.length && !recs.length) {
+    dayList.innerHTML = '<div class="empty">Пока пусто. Добавьте дело ниже.</div>';
+  }
+
+  // Многодневные
+  activeSpans.forEach(sp => {
+    const el = document.createElement('div');
+    el.className = 'item';
+    const colorBar = document.createElement('div'); colorBar.className = 'item-color-bar'; colorBar.style.background = sp.color; el.appendChild(colorBar);
+    const main = document.createElement('div'); main.className = 'item-main';
+    main.innerHTML = `<span class="grip">⠿</span><span class="txt">${sp.text}</span><button class="del" title="Удалить">×</button>`;
+
+    main.querySelector('.del').addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.spans = state.spans.filter(x => x.id !== sp.id);
+      save(); renderAll();
+    });
+    el.appendChild(main);
+
+    if (sp.desc) {
+      const descEl = document.createElement('div'); descEl.className = 'item-desc'; descEl.textContent = sp.desc; el.appendChild(descEl);
+    } else {
+      const addDescBtn = document.createElement('button'); addDescBtn.className = 'add-desc-btn'; addDescBtn.textContent = '+ описание';
+      addDescBtn.addEventListener('click', (e) => { e.stopPropagation(); openModal('span', sp, date); });
+      el.appendChild(addDescBtn);
+    }
+
+    el.addEventListener('click', (e) => {
+      if (e.target.classList.contains('del')) return;
+      openModal('span', sp, date);
+    });
+    el.draggable = true;
+    el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'span:' + sp.id); el.classList.add('dragging'); });
+    el.addEventListener('dragend', () => el.classList.remove('dragging'));
+    dayList.appendChild(el);
+  });
+
+  // Повторяющиеся
+  recs.forEach(r => {
+    const el = document.createElement('div');
+    el.className = 'item' + (r.done ? ' done' : '');
+
+    const colorBar = document.createElement('div'); colorBar.className = 'item-color-bar'; colorBar.style.background = r.color; el.appendChild(colorBar);
+    const main = document.createElement('div'); main.className = 'item-main';
+
+    if (r.isTask) {
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = r.done;
+      cb.addEventListener('change', () => {
+        if (r.done) {
+          state.completedRecurring = state.completedRecurring.filter(x => x !== r.uid);
+        } else {
+          state.completedRecurring.push(r.uid);
+        }
+        save(); renderAll();
+      });
+      main.appendChild(cb);
+    } else {
+      const icon = document.createElement('span'); icon.textContent = '🔁'; icon.style.paddingLeft = '4px'; icon.style.color = 'var(--muted)';
+      main.appendChild(icon);
+    }
+
+    const txt = document.createElement('span'); txt.className = 'txt'; txt.textContent = r.text;
+    main.appendChild(txt);
+
+    el.appendChild(main);
+    dayList.appendChild(el);
+  });
+
+  // Обычные
+  items.forEach((it) => {
+    const el = document.createElement('div');
+    el.className = 'item' + (it.done ? ' done' : '');
+    el.draggable = true;
+    el.dataset.id = it.id;
+
+    const colorBar = document.createElement('div'); colorBar.className = 'item-color-bar'; colorBar.style.background = it.color; el.appendChild(colorBar);
+    const main = document.createElement('div'); main.className = 'item-main';
+
+    const grip = document.createElement('span'); grip.className = 'grip'; grip.textContent = '⠿';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = it.done;
+    cb.addEventListener('change', (e) => { e.stopPropagation(); it.done = cb.checked; save(); renderAll(); });
+    cb.addEventListener('click', e => e.stopPropagation());
+    const txt = document.createElement('span'); txt.className = 'txt'; txt.textContent = it.text;
+    const timeEl = document.createElement('span'); timeEl.className = 'time'; timeEl.textContent = it.time || '';
+    if (!it.time) timeEl.style.display = 'none';
+    const del = document.createElement('button'); del.className = 'del'; del.textContent = '×';
+    del.addEventListener('click', (e) => { e.stopPropagation(); state.items = state.items.filter(x => x.id !== it.id); save(); renderAll(); });
+
+    main.append(grip, cb, txt, timeEl, del);
+    el.appendChild(main);
+
+    if (it.desc) {
+      const descEl = document.createElement('div'); descEl.className = 'item-desc'; descEl.textContent = it.desc; el.appendChild(descEl);
+    } else {
+      const addDescBtn = document.createElement('button'); addDescBtn.className = 'add-desc-btn'; addDescBtn.textContent = '+ описание';
+      addDescBtn.addEventListener('click', (e) => { e.stopPropagation(); openModal('item', it, date); });
+      el.appendChild(addDescBtn);
+    }
+
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('input') || e.target.closest('button.del')) return;
+      openModal('item', it, date);
+    });
+
+    // D&D в панели
+    el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', it.id); el.classList.add('dragging'); });
+    el.addEventListener('dragend', () => el.classList.remove('dragging'));
+    el.addEventListener('dragover', e => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const isBottom = (e.clientY - rect.top) > (rect.height / 2);
+      el.classList.remove('drag-over', 'drag-over-bottom');
+      if (isBottom) el.classList.add('drag-over-bottom'); else el.classList.add('drag-over');
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('drag-over', 'drag-over-bottom'));
+    el.addEventListener('drop', e => {
+      e.preventDefault();
+      el.classList.remove('drag-over', 'drag-over-bottom');
+      const srcId = e.dataTransfer.getData('text/plain');
+      if (!srcId || srcId.includes(':')) return;
+      if (srcId === it.id) return;
+      const src = state.items.find(x => x.id === srcId);
+      if (!src) return;
+      src.date = it.date;
+      const list = state.items.filter(x => x.date === it.date && x.id !== srcId).sort((a,b) => (a.order||0) - (b.order||0));
+      const idx = list.findIndex(x => x.id === it.id);
+      const rect = el.getBoundingClientRect();
+      const isBottom = (e.clientY - rect.top) > (rect.height / 2);
+      if (isBottom) list.splice(idx + 1, 0, src); else list.splice(idx, 0, src);
+      list.forEach((x, i) => x.order = i);
+      save(); renderAll();
+    });
+
+    dayList.appendChild(el);
+  });
+}
+
+/* ============ МОДАЛКИ ============ */
+const modalBg = document.getElementById('modalBg');
+const modalTitle = document.getElementById('modalTitle');
+const mText = document.getElementById('mText');
+const mDesc = document.getElementById('mDesc');
+const mTime = document.getElementById('mTime');
+const mStart = document.getElementById('mStart');
+const mEnd = document.getElementById('mEnd');
+const timeField = document.getElementById('timeField');
+const spanDates = document.getElementById('spanDates');
+
+function updateColorPicker() {
+  document.querySelectorAll('#colorPicker .color-swatch').forEach(el => {
+    if (el.dataset.color === currentModalColor) el.classList.add('selected');
+    else el.classList.remove('selected');
+  });
+}
+
+document.getElementById('colorPicker').addEventListener('click', e => {
+  if (e.target.classList.contains('color-swatch')) {
+    currentModalColor = e.target.dataset.color;
+    updateColorPicker();
+  }
+});
+
+function openModal(type, data, dateStr) {
+  editingType = type;
+  editingId = data ? data.id : null;
+  currentModalColor = data ? data.color : 'var(--c-gray)';
+
+  if (type === 'span') {
+    modalTitle.textContent = 'Многодневное дело';
+    timeField.style.display = 'none';
+    spanDates.style.display = 'flex';
+    mText.value = data ? data.text : '';
+    mDesc.value = data ? data.desc || '' : '';
+    mStart.value = data ? data.start : (dateStr || todayStr());
+    mEnd.value = data ? data.end : (dateStr || todayStr());
+  } else if (type === 'monthItem') {
+    modalTitle.textContent = 'Редактировать дело на месяц';
+    timeField.style.display = 'none';
+    spanDates.style.display = 'none';
+    mText.value = data ? data.text : '';
+    mDesc.value = data ? data.desc || '' : '';
+  } else {
+    modalTitle.textContent = 'Дело';
+    timeField.style.display = 'flex';
+    spanDates.style.display = 'none';
+    mText.value = data ? data.text : '';
+    mDesc.value = data ? data.desc || '' : '';
+    mTime.value = data ? (data.time || '') : '';
+  }
+
+  updateColorPicker();
+  modalBg.classList.add('show');
+  mText.focus();
+}
+
+document.getElementById('addSpanBtn').addEventListener('click', () => openModal('span', null, state.selectedDate));
+document.getElementById('modalCancel').addEventListener('click', () => modalBg.classList.remove('show'));
+modalBg.addEventListener('click', e => { if (e.target === modalBg) modalBg.classList.remove('show'); });
+
+document.getElementById('modalSave').addEventListener('click', () => {
+  const text = mText.value.trim();
+  const desc = mDesc.value.trim();
+  if (!text) { alert('Введите название'); return; }
+
+  if (editingType === 'span') {
+    const start = mStart.value;
+    const end = mEnd.value;
+    if (!start || !end || end < start) { alert('Неверные даты'); return; }
+
+    if (editingId) {
+      const sp = state.spans.find(s => s.id === editingId);
+      if (sp) { sp.text = text; sp.desc = desc; sp.start = start; sp.end = end; sp.color = currentModalColor; }
+    } else {
+      state.spans.push({ id: 's' + Date.now(), text, desc, start, end, color: currentModalColor });
+    }
+  } else if (editingType === 'monthItem') {
+    if (editingId) {
+      const it = state.monthItems.find(x => x.id === editingId);
+      if (it) { it.text = text; it.desc = desc; it.color = currentModalColor; }
+    }
+  } else {
+    if (editingId) {
+      const it = state.items.find(x => x.id === editingId);
+      if (it) { it.text = text; it.desc = desc; it.time = mTime.value || null; it.color = currentModalColor; }
+    } else {
+      const date = state.selectedDate;
+      if (!date) { alert('Сначала выберите день'); return; }
+      const order = state.items.filter(i => i.date === date).length;
+      state.items.push({
+        id: 'i' + Date.now(), date, text, desc, time: mTime.value || null,
+        done: false, order, color: currentModalColor
+      });
+    }
+  }
+  modalBg.classList.remove('show');
+  save(); renderAll();
+});
+
+/* ============ БЫСТРОЕ ДОБАВЛЕНИЕ ============ */
+const quickColorBtn = document.getElementById('quickColorBtn');
+const quickColorDropdown = document.getElementById('quickColorDropdown');
+quickColorBtn.style.backgroundColor = quickAddColor;
+
+quickColorBtn.addEventListener('click', (e) => { e.stopPropagation(); quickColorDropdown.classList.toggle('show'); });
+document.addEventListener('click', (e) => { if (!quickColorDropdown.contains(e.target) && e.target !== quickColorBtn) quickColorDropdown.classList.remove('show'); });
+quickColorDropdown.addEventListener('click', e => {
+  if (e.target.classList.contains('color-option')) {
+    quickAddColor = e.target.dataset.color;
+    quickColorBtn.style.backgroundColor = quickAddColor;
+    quickColorDropdown.classList.remove('show');
+  }
+});
+
+// Добавление дела в правую панель
+const newTextEl = document.getElementById('newText');
+function addDayItem() {
+  const text = newTextEl.value.trim();
+  if (!text) return;
+  const date = state.selectedDate;
+  if (!date) return;
+  const order = state.items.filter(i => i.date === date).length;
+  state.items.push({
+    id: 'i' + Date.now(), date, text, time: document.getElementById('newTime').value || null,
+    desc: '', done: false, order, color: quickAddColor
+  });
+  newTextEl.value = ''; document.getElementById('newTime').value = '';
+  save(); renderAll();
+  newTextEl.focus();
+}
+document.getElementById('addBtn').addEventListener('click', addDayItem);
+newTextEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter') addDayItem();
+});
+
+// Добавление дела в левую панель (по Enter)
+const monthTextEl = document.getElementById('monthNewText');
+monthTextEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const text = monthTextEl.value.trim();
+    if (!text) return;
+    const order = state.monthItems.filter(x => x.year === state.viewYear && x.month === state.viewMonth).length;
+    state.monthItems.push({
+      id: 'm' + Date.now(), year: state.viewYear, month: state.viewMonth,
+      text, desc: '', done: false, order, color: 'var(--c-gray)'
+    });
+    monthTextEl.value = '';
+    save(); renderAll();
+  }
+});
+
+/* ============ НАВИГАЦИЯ И ТЕМА ============ */
+document.getElementById('prevM').addEventListener('click', () => {
+  state.viewMonth--; if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
+  save(); renderAll();
+});
+document.getElementById('nextM').addEventListener('click', () => {
+  state.viewMonth++; if (state.viewMonth > 11) { state.viewMonth = 0; state.viewYear++; }
+  save(); renderAll();
+});
+document.getElementById('todayBtn').addEventListener('click', () => {
+  const t = new Date(); state.viewYear = t.getFullYear(); state.viewMonth = t.getMonth();
+  state.selectedDate = todayStr(); save(); renderAll();
+});
+
+function applyTheme() {
+  document.documentElement.classList.toggle('light', state.theme === 'light');
+  document.getElementById('themeBtn').textContent = state.theme === 'light' ? '☀️' : '🌙';
+}
+document.getElementById('themeBtn').addEventListener('click', () => {
+  state.theme = state.theme === 'light' ? 'dark' : 'light'; save(); applyTheme();
+});
+document.getElementById('closeDayPanel').addEventListener('click', () => {
+  state.selectedDate = null; save(); renderAll();
+});
+
+// Единый обработчик кликов по документу для управления панелью
+document.body.addEventListener('click', (e) => {
+  // Игнорируем клики внутри панели, модалок, дропдаунов и тулбара
+  if (e.target.closest('#dayPanel') || e.target.closest('.modal-bg') || e.target.closest('.color-dropdown') || e.target.closest('.color-btn') || e.target.closest('.toolbar')) return;
+
+  const dayEl = e.target.closest('.day');
+
+  if (state.selectedDate) {
+    // Если панель открыта, клик в любом месте (включая другие дни) просто закрывает её
+    state.selectedDate = null;
+    save(); renderAll();
+  } else {
+    // Если панель закрыта, клик по дню открывает её
+    if (dayEl) {
+      state.selectedDate = dayEl.dataset.date;
+      save(); renderAll();
+    }
+  }
+});
+
+/* ============ ВОЗВРАТ В ЛЕВУЮ ПАНЕЛЬ ============ */
+const monthListEl = document.getElementById('monthList');
+monthListEl.addEventListener('dragover', e => {
+  if (e.dataTransfer.types.includes('text/plain')) {
+    e.preventDefault();
+    monthListEl.classList.add('drop-active');
+  }
+});
+monthListEl.addEventListener('dragleave', e => {
+  if (!monthListEl.contains(e.relatedTarget)) monthListEl.classList.remove('drop-active');
+});
+monthListEl.addEventListener('drop', e => {
+  e.preventDefault();
+  monthListEl.classList.remove('drop-active');
+  const data = e.dataTransfer.getData('text/plain');
+  if (!data || data.startsWith('monthitem:')) return;
+  if (data.startsWith('span:')) return;
+
+  const it = state.items.find(x => x.id === data);
+  if (it) {
+    state.items = state.items.filter(x => x.id !== data);
+    const order = state.monthItems.filter(x => x.year === state.viewYear && x.month === state.viewMonth).length;
+    state.monthItems.push({
+      id: 'm' + Date.now(), year: state.viewYear, month: state.viewMonth,
+      text: it.text, desc: it.desc || '', done: it.done || false, order, color: it.color
+    });
+    save(); renderAll();
+  }
+});
+
+/* ============ УПРАВЛЕНИЕ ПОВТОРАМИ ============ */
+const recurringModalBg = document.getElementById('recurringModalBg');
+const recEditModalBg = document.getElementById('recEditModalBg');
+
+document.getElementById('settingsBtn').addEventListener('click', () => {
+  renderRecurringList();
+  recurringModalBg.classList.add('show');
+});
+document.getElementById('recModalCancel').addEventListener('click', () => recurringModalBg.classList.remove('show'));
+
+function renderRecurringList() {
+  const list = document.getElementById('recurringList');
+  list.innerHTML = '';
+
+  if (!state.recurring.length) {
+    list.innerHTML = '<div class="empty">Нет повторяющихся событий</div>';
+    return;
+  }
+
+  state.recurring.forEach(r => {
+    const el = document.createElement('div');
+    el.className = 'rec-item';
+
+    let period = '';
+    if (r.type === 'monthly') {
+      period = `Каждый месяц, ${r.isLastDay ? 'последний день' : r.day + '-е'} ${r.shiftFriday ? '(с переносом)' : ''}`;
+    } else {
+      period = `Ежегодно, ${pad(r.day)}.${pad(r.month)}`;
+    }
+
+    el.innerHTML = `
+      <div style="width:12px; height:12px; border-radius:50%; background:${r.color}; flex-shrink:0;"></div>
+      <div class="rec-info">
+        <div style="font-weight:600;">${r.text}</div>
+        <div style="color:var(--muted); font-size:11px;">${period} • ${r.isTask ? 'Задача' : 'Событие'}</div>
+      </div>
+      <div class="rec-actions">
+        <button class="btn icon" style="padding:4px 8px;" onclick="editRec('${r.id}')">✎</button>
+        <button class="btn icon" style="padding:4px 8px; color:var(--danger);" onclick="deleteRec('${r.id}')">×</button>
+      </div>
+    `;
+    list.appendChild(el);
+  });
+}
+
+window.deleteRec = (id) => {
+  if (!confirm('Удалить это событие?')) return;
+  state.recurring = state.recurring.filter(r => r.id !== id);
+  save(); renderRecurringList(); renderAll();
+};
+
+window.editRec = (id) => {
+  editingRecId = id;
+  const r = id ? state.recurring.find(x => x.id === id) : null;
+
+  document.getElementById('recEditTitle').textContent = r ? 'Редактировать событие' : 'Новое событие';
+  document.getElementById('rText').value = r ? r.text : '';
+  document.getElementById('rType').value = r ? r.type : 'monthly';
+  document.getElementById('rIsTask').value = r ? r.isTask.toString() : 'false';
+  document.getElementById('rDay').value = r && r.type === 'monthly' ? r.day : 1;
+  document.getElementById('rShift').value = r && r.type === 'monthly' && r.shiftFriday ? 'true' : 'false';
+  document.getElementById('rMonth').value = r && r.type === 'yearly' ? r.month : 1;
+  document.getElementById('rDayY').value = r && r.type === 'yearly' ? r.day : 1;
+  document.getElementById('rIsLastDay').checked = r ? !!r.isLastDay : false;
+
+  currentRecColor = r ? r.color : 'var(--c-blue)';
+  updateRecColorPicker();
+
+  document.getElementById('rMonthlyFields').style.display = (!r || r.type === 'monthly') ? 'flex' : 'none';
+  document.getElementById('rLastDayWrap').style.display = (!r || r.type === 'monthly') ? 'flex' : 'none';
+  document.getElementById('rYearlyFields').style.display = (r && r.type === 'yearly') ? 'flex' : 'none';
+
+  recEditModalBg.classList.add('show');
+};
+
+document.getElementById('addRecBtn').addEventListener('click', () => window.editRec(null));
+document.getElementById('recEditCancel').addEventListener('click', () => recEditModalBg.classList.remove('show'));
+
+document.getElementById('rType').addEventListener('change', (e) => {
+  const isMonthly = e.target.value === 'monthly';
+  document.getElementById('rMonthlyFields').style.display = isMonthly ? 'flex' : 'none';
+  document.getElementById('rLastDayWrap').style.display = isMonthly ? 'flex' : 'none';
+  document.getElementById('rYearlyFields').style.display = isMonthly ? 'none' : 'flex';
+});
+
+function updateRecColorPicker() {
+  document.querySelectorAll('#rColorPicker .color-swatch').forEach(el => {
+    if (el.dataset.color === currentRecColor) el.classList.add('selected');
+    else el.classList.remove('selected');
+  });
+}
+
+document.getElementById('rColorPicker').addEventListener('click', e => {
+  if (e.target.classList.contains('color-swatch')) {
+    currentRecColor = e.target.dataset.color;
+    updateRecColorPicker();
+  }
+});
+
+document.getElementById('recEditSave').addEventListener('click', () => {
+  const text = document.getElementById('rText').value.trim();
+  if (!text) { alert('Введите название'); return; }
+
+  const type = document.getElementById('rType').value;
+  const isTask = document.getElementById('rIsTask').value === 'true';
+  const shiftFriday = document.getElementById('rShift').value === 'true';
+
+  let day, month;
+  if (type === 'monthly') {
+    day = parseInt(document.getElementById('rDay').value, 10);
+    if (day < 1 || day > 31) { alert('Неверный день'); return; }
+  } else {
+    month = parseInt(document.getElementById('rMonth').value, 10);
+    day = parseInt(document.getElementById('rDayY').value, 10);
+    if (day < 1 || day > 31) { alert('Неверный день'); return; }
+  }
+
+  const isLastDay = type === 'monthly' && document.getElementById('rIsLastDay').checked;
+
+  if (editingRecId) {
+    const r = state.recurring.find(x => x.id === editingRecId);
+    if (r) {
+      r.text = text; r.type = type; r.isTask = isTask; r.shiftFriday = shiftFriday;
+      r.color = currentRecColor; r.isLastDay = isLastDay;
+      if (type === 'monthly') { r.day = day; delete r.month; }
+      else { r.month = month; r.day = day; }
+    }
+  } else {
+    state.recurring.push({
+      id: 'r' + Date.now(),
+      text, type, isTask, shiftFriday, color: currentRecColor, isLastDay,
+      ...(type === 'monthly' ? { day } : { month, day })
+    });
+  }
+
+  recEditModalBg.classList.remove('show');
+  save(); renderRecurringList(); renderAll();
+});
+
+/* ============ СТАРТ ============ */
+function renderAll() {
+  recurringCache = {}; // Сбрасываем кэш перед рендером
+  renderLeftPanel();
+  renderCalendar();
+  renderDayPanel();
+}
+
+load();
+applyTheme();
+renderAll();
+</script>
+</body>
+</html>
